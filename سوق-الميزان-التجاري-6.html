@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>سوق الميزان التجاري — سجل الحضور والأجور</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+  :root{
+    --paper:#EDEAE1;
+    --paper-card:#F8F6F0;
+    --ink:#20303D;
+    --ink-soft:#4B5C67;
+    --brass:#B8892B;
+    --brass-soft:#E4C77E;
+    --sage:#4C7A5E;
+    --sage-bg:#E4EEE7;
+    --rust:#8C4A3B;
+    --rust-bg:#F3E4E0;
+    --line:#D8D2C2;
+    --shadow: 0 1px 2px rgba(32,48,61,0.06), 0 4px 14px rgba(32,48,61,0.06);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    background-image:
+      repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(32,48,61,0.035) 40px);
+    color:var(--ink);
+    font-family:'IBM Plex Sans Arabic', sans-serif;
+    min-height:100vh;
+    padding-bottom:40px;
+  }
+  header{
+    padding:28px 20px 22px;
+    text-align:center;
+    position:relative;
+  }
+  .scale-icon{
+    width:46px;height:46px;margin:0 auto 6px;display:block;
+  }
+  h1{
+    font-family:'Aref Ruqaa', serif;
+    font-weight:700;
+    font-size:2.1rem;
+    color:var(--ink);
+    margin:0;
+    letter-spacing:0.5px;
+  }
+  header p{
+    margin:6px 0 0;
+    color:var(--ink-soft);
+    font-size:0.92rem;
+  }
+  .divider{
+    width:120px;height:2px;background:linear-gradient(90deg, transparent, var(--brass), transparent);
+    margin:16px auto 0;
+  }
+
+  .container{
+    max-width:720px;
+    margin:0 auto;
+    padding:0 16px;
+  }
+
+  /* ---- Auth screen ---- */
+  .auth-wrap{
+    max-width:380px;
+    margin:20px auto;
+    padding:0 20px;
+  }
+  .auth-card{
+    background:var(--paper-card);
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:24px 22px;
+    box-shadow:var(--shadow);
+  }
+  .auth-tabs{
+    display:flex;
+    gap:6px;
+    margin-bottom:18px;
+    background:var(--paper);
+    border-radius:12px;
+    padding:4px;
+  }
+  .auth-tab{
+    flex:1;
+    text-align:center;
+    padding:9px 0;
+    border-radius:9px;
+    font-size:0.88rem;
+    font-weight:600;
+    cursor:pointer;
+    color:var(--ink-soft);
+    border:none;
+    background:none;
+    font-family:inherit;
+  }
+  .auth-tab.active{
+    background:var(--ink);
+    color:#fff;
+  }
+  .auth-field{margin-bottom:12px;}
+  .auth-field label{
+    display:block;
+    font-size:0.82rem;
+    color:var(--ink-soft);
+    margin-bottom:5px;
+  }
+  .auth-field input{
+    width:100%;
+    padding:11px 13px;
+    border:1px solid var(--line);
+    border-radius:10px;
+    background:#fff;
+    font-family:inherit;
+    font-size:0.95rem;
+    color:var(--ink);
+  }
+  .auth-field input:focus{outline:2px solid var(--brass-soft); outline-offset:1px;}
+  .auth-submit{
+    width:100%;
+    padding:12px;
+    background:var(--ink);
+    color:#fff;
+    border:none;
+    border-radius:10px;
+    font-family:inherit;
+    font-weight:700;
+    font-size:0.95rem;
+    cursor:pointer;
+    margin-top:6px;
+  }
+  .auth-submit:hover{background:#152530;}
+  .auth-error{
+    color:var(--rust);
+    font-size:0.82rem;
+    margin-top:10px;
+    text-align:center;
+    min-height:1.2em;
+  }
+  .auth-loading{
+    text-align:center;
+    color:var(--ink-soft);
+    padding:40px 0;
+  }
+
+  .user-bar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    max-width:720px;
+    margin:0 auto 14px;
+    padding:0 16px;
+  }
+  .user-email{
+    font-size:0.82rem;
+    color:var(--ink-soft);
+  }
+  .logout-btn{
+    background:none;
+    border:1px solid var(--line);
+    color:var(--ink-soft);
+    border-radius:10px;
+    padding:6px 14px;
+    font-family:inherit;
+    font-size:0.82rem;
+    cursor:pointer;
+  }
+  .logout-btn:hover{background:var(--rust-bg); color:var(--rust); border-color:var(--rust-bg);}
+
+  .month-bar{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:14px;
+    background:var(--paper-card);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:12px 16px;
+    margin-bottom:18px;
+    box-shadow:var(--shadow);
+  }
+  .month-bar button{
+    background:none;border:none;cursor:pointer;
+    width:34px;height:34px;border-radius:50%;
+    color:var(--ink);font-size:1.1rem;
+    display:flex;align-items:center;justify-content:center;
+    transition:background .15s;
+  }
+  .month-bar button:hover{background:var(--sage-bg);}
+  .month-label{
+    font-weight:700;font-size:1.05rem;min-width:150px;text-align:center;
+  }
+
+  .add-worker{
+    display:flex;gap:8px;margin-bottom:20px;
+  }
+  .add-worker input{
+    flex:1;
+    padding:12px 14px;
+    border:1px solid var(--line);
+    border-radius:12px;
+    background:var(--paper-card);
+    font-family:inherit;
+    font-size:0.95rem;
+    color:var(--ink);
+  }
+  .add-worker input:focus{outline:2px solid var(--brass-soft); outline-offset:1px;}
+  .add-worker button{
+    background:var(--ink);
+    color:#fff;
+    border:none;
+    border-radius:12px;
+    padding:0 20px;
+    font-family:inherit;
+    font-weight:600;
+    font-size:0.95rem;
+    cursor:pointer;
+  }
+  .add-worker button:hover{background:#152530;}
+
+  .empty-state{
+    text-align:center;
+    padding:50px 20px;
+    color:var(--ink-soft);
+  }
+  .empty-state svg{width:52px;height:52px;margin-bottom:10px;opacity:.6;}
+
+  .worker-card{
+    background:var(--paper-card);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:16px 16px 18px;
+    margin-bottom:16px;
+    box-shadow:var(--shadow);
+  }
+  .worker-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:12px;
+  }
+  .worker-name{
+    font-weight:700;
+    font-size:1.05rem;
+  }
+  .worker-actions{display:flex;align-items:center;gap:10px;}
+  .worker-total{
+    background:var(--sage-bg);
+    color:var(--sage);
+    font-weight:700;
+    font-size:0.88rem;
+    padding:5px 12px;
+    border-radius:20px;
+    white-space:nowrap;
+  }
+  .worker-total.zero{background:var(--rust-bg); color:var(--rust);}
+  .del-btn{
+    background:none;border:none;cursor:pointer;
+    color:var(--ink-soft);
+    font-size:0.85rem;
+    padding:4px;
+    opacity:.6;
+  }
+  .del-btn:hover{opacity:1; color:var(--rust);}
+
+  .day-grid{
+    display:grid;
+    grid-template-columns:repeat(7, 1fr);
+    gap:6px;
+  }
+  .day-cell{
+    aspect-ratio:1;
+    border-radius:9px;
+    border:1px solid var(--line);
+    background:#fff;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    font-size:0.72rem;
+    color:var(--ink-soft);
+    padding:2px;
+    transition:transform .1s;
+  }
+  .day-cell:active{transform:scale(0.94);}
+  .day-cell .dnum{font-size:0.68rem;opacity:.7;}
+  .day-cell .dhours{font-weight:700;font-size:0.82rem;color:var(--ink);}
+  .day-cell.filled{background:var(--sage-bg); border-color:var(--sage);}
+  .day-cell.filled .dhours{color:var(--sage);}
+  .day-cell.today{border-color:var(--brass); border-width:2px;}
+
+  /* modal */
+  .overlay{
+    position:fixed;inset:0;
+    background:rgba(32,48,61,0.45);
+    display:none;
+    align-items:center;justify-content:center;
+    z-index:50;
+    padding:20px;
+  }
+  .overlay.open{display:flex;}
+  .modal{
+    background:var(--paper-card);
+    border-radius:18px;
+    padding:22px 20px;
+    width:100%;
+    max-width:320px;
+    box-shadow:0 10px 40px rgba(0,0,0,0.25);
+  }
+  .modal h3{
+    margin:0 0 4px;
+    font-size:1.05rem;
+  }
+  .modal .sub{
+    color:var(--ink-soft);
+    font-size:0.85rem;
+    margin-bottom:16px;
+  }
+  .shift-block{
+    margin-bottom:14px;
+    padding-bottom:12px;
+    border-bottom:1px dashed var(--line);
+  }
+  .shift-block:last-of-type{border-bottom:none; padding-bottom:0;}
+  .shift-title{
+    font-size:0.82rem;
+    font-weight:700;
+    color:var(--brass);
+    margin-bottom:8px;
+  }
+  .shift-title span{
+    font-weight:400;
+    color:var(--ink-soft);
+  }
+  .field-row{
+    display:flex;
+    gap:8px;
+  }
+  .field-row .field{flex:1; margin-bottom:0;}
+  .field{margin-bottom:12px;}
+  .field label{
+    display:block;
+    font-size:0.82rem;
+    color:var(--ink-soft);
+    margin-bottom:5px;
+  }
+  .field input[type=time]{
+    width:100%;
+    padding:10px 12px;
+    border:1px solid var(--line);
+    border-radius:10px;
+    font-family:inherit;
+    font-size:0.95rem;
+    background:#fff;
+    color:var(--ink);
+  }
+  .modal-actions{
+    display:flex;
+    gap:8px;
+    margin-top:16px;
+  }
+  .modal-actions button{
+    flex:1;
+    padding:11px;
+    border-radius:10px;
+    border:none;
+    font-family:inherit;
+    font-weight:600;
+    font-size:0.9rem;
+    cursor:pointer;
+  }
+  .btn-save{background:var(--ink); color:#fff;}
+  .btn-save:hover{background:#152530;}
+  .btn-clear{background:var(--rust-bg); color:var(--rust);}
+  .btn-clear:hover{background:#ecd4cd;}
+  .btn-cancel{background:none; color:var(--ink-soft); flex:0 0 auto; padding:11px 14px;}
+
+  .computed-preview{
+    text-align:center;
+    font-size:0.85rem;
+    color:var(--ink-soft);
+    margin-top:2px;
+  }
+  .computed-preview b{color:var(--sage); font-size:1rem;}
+
+  footer{
+    text-align:center;
+    color:var(--ink-soft);
+    font-size:0.78rem;
+    margin-top:10px;
+    opacity:.75;
+  }
+  .hidden{display:none !important;}
+  .sync-badge{
+    text-align:center;
+    font-size:0.76rem;
+    color:var(--ink-soft);
+    margin-bottom:10px;
+    opacity:.8;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <svg class="scale-icon" viewBox="0 0 64 64" fill="none">
+    <line x1="32" y1="8" x2="32" y2="46" stroke="#B8892B" stroke-width="2.5"/>
+    <line x1="10" y1="18" x2="54" y2="18" stroke="#B8892B" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M10 18 L4 34 Q10 40 16 34 Z" stroke="#B8892B" stroke-width="2" fill="none"/>
+    <path d="M54 18 L48 34 Q54 40 60 34 Z" stroke="#B8892B" stroke-width="2" fill="none"/>
+    <path d="M22 46 H42 L38 54 H26 Z" fill="#B8892B"/>
+    <circle cx="32" cy="10" r="3" fill="#B8892B"/>
+  </svg>
+  <h1>سوق الميزان التجاري</h1>
+  <p>سجل حضور وأجور العمال</p>
+  <div class="divider"></div>
+</header>
+
+<!-- ===== Auth Screen ===== -->
+<div id="authScreen" class="auth-wrap hidden">
+  <div class="auth-card">
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tabLogin">تسجيل دخول</button>
+      <button class="auth-tab" id="tabSignup">حساب جديد</button>
+    </div>
+    <div class="auth-field">
+      <label for="authEmail">البريد الإلكتروني</label>
+      <input type="email" id="authEmail" autocomplete="email" placeholder="example@email.com">
+    </div>
+    <div class="auth-field">
+      <label for="authPassword">كلمة المرور</label>
+      <input type="password" id="authPassword" autocomplete="current-password" placeholder="6 أحرف على الأقل">
+    </div>
+    <button class="auth-submit" id="authSubmitBtn">تسجيل الدخول</button>
+    <div class="auth-error" id="authError"></div>
+  </div>
+</div>
+
+<div id="authLoading" class="auth-loading">
+  جاري التحقق من حسابك…
+</div>
+
+<!-- ===== Main App ===== -->
+<div id="appScreen" class="hidden">
+  <div class="user-bar">
+    <span class="user-email" id="userEmailLabel"></span>
+    <button class="logout-btn" id="logoutBtn">تسجيل خروج</button>
+  </div>
+
+  <div class="container">
+
+    <div class="sync-badge" id="syncBadge">متصل — بياناتك محفوظة سحابيًا</div>
+
+    <div class="month-bar">
+      <button id="prevMonth" aria-label="الشهر السابق">‹</button>
+      <div class="month-label" id="monthLabel">—</div>
+      <button id="nextMonth" aria-label="الشهر التالي">›</button>
+    </div>
+
+    <div class="add-worker">
+      <input id="newWorkerInput" type="text" placeholder="اسم عامل جديد…" maxlength="60">
+      <button id="addWorkerBtn">إضافة</button>
+    </div>
+
+    <div id="workersList"></div>
+
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h3 id="modalTitle">—</h3>
+    <div class="sub" id="modalSub">—</div>
+    <div class="shift-block">
+      <div class="shift-title">الفترة الأولى</div>
+      <div class="field-row">
+        <div class="field">
+          <label for="inTime1">دخول</label>
+          <input type="time" id="inTime1">
+        </div>
+        <div class="field">
+          <label for="outTime1">خروج</label>
+          <input type="time" id="outTime1">
+        </div>
+      </div>
+    </div>
+    <div class="shift-block">
+      <div class="shift-title">الفترة الثانية <span>(اختياري)</span></div>
+      <div class="field-row">
+        <div class="field">
+          <label for="inTime2">دخول</label>
+          <input type="time" id="inTime2">
+        </div>
+        <div class="field">
+          <label for="outTime2">خروج</label>
+          <input type="time" id="outTime2">
+        </div>
+      </div>
+    </div>
+    <div class="computed-preview" id="preview"></div>
+    <div class="modal-actions">
+      <button class="btn-cancel" id="cancelBtn">إلغاء</button>
+      <button class="btn-clear" id="clearBtn">مسح</button>
+      <button class="btn-save" id="saveBtn">حفظ</button>
+    </div>
+  </div>
+</div>
+
+<footer id="mainFooter" class="hidden">بياناتك محفوظة في حسابك، ويمكنك الدخول من أي جهاز</footer>
+
+<script>
+// ============ Firebase setup ============
+const firebaseConfig = {
+  apiKey: "AIzaSyB9fHW9C4hEE_z-54j_6Jd7GGlxVN4iXqw",
+  authDomain: "mizanapp-69bad.firebaseapp.com",
+  projectId: "mizanapp-69bad",
+  storageBucket: "mizanapp-69bad.firebasestorage.app",
+  messagingSenderId: "78180723922",
+  appId: "1:78180723922:web:5fbc9cb3f9ac81e012110b"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+// ============ App state ============
+const monthNames = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+
+let today = new Date();
+let viewYear = today.getFullYear();
+let viewMonth = today.getMonth(); // 0-indexed
+
+let workers = []; // {id, name}
+let currentMonthCache = {}; // workerId -> {day: {in1,out1,in2,out2,hours}}
+
+let activeWorkerId = null;
+let activeDay = null;
+
+let currentUser = null;
+let userDocRef = null;
+let userData = { workers: [], attendance: {} };
+
+function monthKey(y,m){ return y + "-" + String(m+1).padStart(2,"0"); }
+function daysInMonth(y,m){ return new Date(y, m+1, 0).getDate(); }
+
+// ============ Firestore data layer ============
+async function loadUserData(){
+  const snap = await userDocRef.get();
+  if(snap.exists){
+    const d = snap.data();
+    userData = {
+      workers: d.workers || [],
+      attendance: d.attendance || {}
+    };
+  } else {
+    userData = { workers: [], attendance: {} };
+    await userDocRef.set(userData);
+  }
+  workers = userData.workers;
+}
+
+async function persistUserData(){
+  try{
+    await userDocRef.set(userData);
+  }catch(e){
+    console.error('persist failed', e);
+    alert("تعذّر حفظ البيانات، تحقق من اتصال الإنترنت.");
+  }
+}
+
+async function saveWorkers(){
+  userData.workers = workers;
+  await persistUserData();
+}
+
+function loadMonthData(){
+  currentMonthCache = {};
+  const mk = monthKey(viewYear, viewMonth);
+  const monthData = userData.attendance[mk] || {};
+  for(const w of workers){
+    currentMonthCache[w.id] = monthData[w.id] || {};
+  }
+}
+
+async function saveDayEntry(workerId, day, entryObj){
+  const mk = monthKey(viewYear, viewMonth);
+  if(!userData.attendance[mk]) userData.attendance[mk] = {};
+  if(!userData.attendance[mk][workerId]) userData.attendance[mk][workerId] = {};
+  if(entryObj === null){
+    delete userData.attendance[mk][workerId][day];
+  } else {
+    userData.attendance[mk][workerId][day] = entryObj;
+  }
+  currentMonthCache[workerId] = userData.attendance[mk][workerId];
+  await persistUserData();
+}
+
+function computeHours(inTime, outTime){
+  const [ih, im] = inTime.split(":").map(Number);
+  const [oh, om] = outTime.split(":").map(Number);
+  let start = ih*60+im;
+  let end = oh*60+om;
+  if(end <= start) end += 24*60; // overnight shift
+  return Math.round(((end-start)/60)*100)/100;
+}
+
+function buildEntry(in1, out1, in2, out2){
+  let hours1 = 0, hours2 = 0;
+  const hasShift1 = in1 && out1;
+  const hasShift2 = in2 && out2;
+  if(hasShift1) hours1 = computeHours(in1, out1);
+  if(hasShift2) hours2 = computeHours(in2, out2);
+  if(!hasShift1 && !hasShift2) return null;
+  const total = Math.round((hours1 + hours2)*100)/100;
+  return {
+    in1: hasShift1 ? in1 : null, out1: hasShift1 ? out1 : null, hours1: hasShift1 ? hours1 : null,
+    in2: hasShift2 ? in2 : null, out2: hasShift2 ? out2 : null, hours2: hasShift2 ? hours2 : null,
+    hours: total
+  };
+}
+
+function monthTotal(workerId){
+  const data = currentMonthCache[workerId] || {};
+  return Object.values(data).reduce((sum, d) => sum + (d.hours||0), 0);
+}
+
+// ============ Rendering ============
+function render(){
+  document.getElementById("monthLabel").textContent = monthNames[viewMonth] + " " + viewYear;
+
+  const list = document.getElementById("workersList");
+  list.innerHTML = "";
+
+  if(workers.length === 0){
+    list.innerHTML = `<div class="empty-state">
+      <svg viewBox="0 0 64 64" fill="none"><path d="M32 8v38M10 18h44M10 18l-6 16q6 6 12 0zM54 18l-6 16q6 6 12 0zM22 46h20l-4 8H26z" stroke="#4B5C67" stroke-width="2"/></svg>
+      <div>لا يوجد عمّال بعد. أضف أول عامل من الأعلى.</div>
+    </div>`;
+    return;
+  }
+
+  const dim = daysInMonth(viewYear, viewMonth);
+  const isCurrentMonth = (viewYear === today.getFullYear() && viewMonth === today.getMonth());
+
+  for(const w of workers){
+    const total = monthTotal(w.id);
+    const card = document.createElement("div");
+    card.className = "worker-card";
+
+    const head = document.createElement("div");
+    head.className = "worker-head";
+    head.innerHTML = `
+      <div class="worker-name">${escapeHtml(w.name)}</div>
+      <div class="worker-actions">
+        <div class="worker-total ${total===0?'zero':''}">${total.toLocaleString('ar-EG')} ساعة</div>
+        <button class="del-btn" data-id="${w.id}" aria-label="حذف العامل">حذف</button>
+      </div>
+    `;
+    card.appendChild(head);
+
+    const grid = document.createElement("div");
+    grid.className = "day-grid";
+    const data = currentMonthCache[w.id] || {};
+
+    for(let d=1; d<=dim; d++){
+      const cell = document.createElement("div");
+      const entry = data[d];
+      cell.className = "day-cell" + (entry ? " filled" : "") + (isCurrentMonth && d===today.getDate() ? " today" : "");
+      cell.innerHTML = `<span class="dnum">${d}</span><span class="dhours">${entry ? entry.hours : "–"}</span>`;
+      cell.addEventListener("click", () => openModal(w.id, d));
+      grid.appendChild(cell);
+    }
+    card.appendChild(grid);
+    list.appendChild(card);
+  }
+
+  list.querySelectorAll(".del-btn").forEach(btn => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      deleteWorker(btn.dataset.id);
+    });
+  });
+}
+
+function escapeHtml(s){
+  const div = document.createElement("div");
+  div.textContent = s;
+  return div.innerHTML;
+}
+
+async function deleteWorker(id){
+  const w = workers.find(x => x.id === id);
+  if(!w) return;
+  if(!confirm(`حذف "${w.name}" وكل سجلاته؟`)) return;
+  workers = workers.filter(x => x.id !== id);
+  // also remove from all months' attendance to keep data clean
+  for(const mk in userData.attendance){
+    if(userData.attendance[mk][id]) delete userData.attendance[mk][id];
+  }
+  await saveWorkers();
+  loadMonthData();
+  render();
+}
+
+document.getElementById("addWorkerBtn").addEventListener("click", async () => {
+  const input = document.getElementById("newWorkerInput");
+  const name = input.value.trim();
+  if(!name) return;
+  const id = "w_" + Date.now() + "_" + Math.random().toString(36).slice(2,7);
+  workers.push({id, name});
+  input.value = "";
+  await saveWorkers();
+  currentMonthCache[id] = {};
+  render();
+});
+document.getElementById("newWorkerInput").addEventListener("keydown", (e) => {
+  if(e.key === "Enter") document.getElementById("addWorkerBtn").click();
+});
+
+document.getElementById("prevMonth").addEventListener("click", () => {
+  viewMonth--;
+  if(viewMonth < 0){ viewMonth = 11; viewYear--; }
+  loadMonthData();
+  render();
+});
+document.getElementById("nextMonth").addEventListener("click", () => {
+  viewMonth++;
+  if(viewMonth > 11){ viewMonth = 0; viewYear++; }
+  loadMonthData();
+  render();
+});
+
+// ============ Modal ============
+function openModal(workerId, day){
+  activeWorkerId = workerId;
+  activeDay = day;
+  const w = workers.find(x => x.id === workerId);
+  const entry = (currentMonthCache[workerId] || {})[day];
+  document.getElementById("modalTitle").textContent = w.name;
+  document.getElementById("modalSub").textContent = `يوم ${day} ${monthNames[viewMonth]} ${viewYear}`;
+  document.getElementById("inTime1").value = entry && entry.in1 ? entry.in1 : "";
+  document.getElementById("outTime1").value = entry && entry.out1 ? entry.out1 : "";
+  document.getElementById("inTime2").value = entry && entry.in2 ? entry.in2 : "";
+  document.getElementById("outTime2").value = entry && entry.out2 ? entry.out2 : "";
+  updatePreview();
+  document.getElementById("overlay").classList.add("open");
+}
+function closeModal(){
+  document.getElementById("overlay").classList.remove("open");
+  activeWorkerId = null;
+  activeDay = null;
+}
+function updatePreview(){
+  const in1 = document.getElementById("inTime1").value;
+  const out1 = document.getElementById("outTime1").value;
+  const in2 = document.getElementById("inTime2").value;
+  const out2 = document.getElementById("outTime2").value;
+  const prev = document.getElementById("preview");
+  const entry = buildEntry(in1, out1, in2, out2);
+  if(entry){
+    prev.innerHTML = `إجمالي ساعات اليوم: <b>${entry.hours}</b>`;
+  } else {
+    prev.textContent = "";
+  }
+}
+["inTime1","outTime1","inTime2","outTime2"].forEach(id => {
+  document.getElementById(id).addEventListener("input", updatePreview);
+});
+document.getElementById("cancelBtn").addEventListener("click", closeModal);
+document.getElementById("overlay").addEventListener("click", (e) => {
+  if(e.target.id === "overlay") closeModal();
+});
+document.getElementById("clearBtn").addEventListener("click", async () => {
+  await saveDayEntry(activeWorkerId, activeDay, null);
+  closeModal();
+  render();
+});
+document.getElementById("saveBtn").addEventListener("click", async () => {
+  const in1 = document.getElementById("inTime1").value;
+  const out1 = document.getElementById("outTime1").value;
+  const in2 = document.getElementById("inTime2").value;
+  const out2 = document.getElementById("outTime2").value;
+
+  if((in1 && !out1) || (!in1 && out1) || (in2 && !out2) || (!in2 && out2)){
+    alert("يرجى إدخال وقت الدخول والخروج معًا لكل فترة");
+    return;
+  }
+  const entry = buildEntry(in1, out1, in2, out2);
+  if(!entry){
+    alert("يرجى إدخال الفترة الأولى على الأقل");
+    return;
+  }
+  await saveDayEntry(activeWorkerId, activeDay, entry);
+  closeModal();
+  render();
+});
+
+// ============ Auth screens & logic ============
+const tabLogin = document.getElementById("tabLogin");
+const tabSignup = document.getElementById("tabSignup");
+const authSubmitBtn = document.getElementById("authSubmitBtn");
+const authError = document.getElementById("authError");
+let authMode = "login";
+
+tabLogin.addEventListener("click", () => {
+  authMode = "login";
+  tabLogin.classList.add("active");
+  tabSignup.classList.remove("active");
+  authSubmitBtn.textContent = "تسجيل الدخول";
+  authError.textContent = "";
+});
+tabSignup.addEventListener("click", () => {
+  authMode = "signup";
+  tabSignup.classList.add("active");
+  tabLogin.classList.remove("active");
+  authSubmitBtn.textContent = "إنشاء الحساب";
+  authError.textContent = "";
+});
+
+function arabicAuthError(code){
+  const map = {
+    "auth/invalid-email": "البريد الإلكتروني غير صحيح",
+    "auth/missing-password": "يرجى إدخال كلمة المرور",
+    "auth/weak-password": "كلمة المرور ضعيفة، استخدم 6 أحرف على الأقل",
+    "auth/email-already-in-use": "هذا البريد مسجّل بالفعل، جرّب تسجيل الدخول",
+    "auth/invalid-credential": "البريد أو كلمة المرور غير صحيحة",
+    "auth/wrong-password": "كلمة المرور غير صحيحة",
+    "auth/user-not-found": "لا يوجد حساب بهذا البريد",
+    "auth/too-many-requests": "محاولات كثيرة، حاول بعد قليل",
+    "auth/network-request-failed": "تحقق من اتصال الإنترنت"
+  };
+  return map[code] || "حدث خطأ، حاول مرة أخرى";
+}
+
+authSubmitBtn.addEventListener("click", async () => {
+  const email = document.getElementById("authEmail").value.trim();
+  const password = document.getElementById("authPassword").value;
+  authError.textContent = "";
+  if(!email || !password){
+    authError.textContent = "يرجى تعبئة البريد وكلمة المرور";
+    return;
+  }
+  authSubmitBtn.disabled = true;
+  authSubmitBtn.textContent = "جاري المعالجة…";
+  try{
+    if(authMode === "login"){
+      await auth.signInWithEmailAndPassword(email, password);
+    } else {
+      await auth.createUserWithEmailAndPassword(email, password);
+    }
+    // onAuthStateChanged will handle the rest
+  }catch(e){
+    authError.textContent = arabicAuthError(e.code);
+  }
+  authSubmitBtn.disabled = false;
+  authSubmitBtn.textContent = authMode === "login" ? "تسجيل الدخول" : "إنشاء الحساب";
+});
+
+document.getElementById("logoutBtn").addEventListener("click", async () => {
+  if(!confirm("تسجيل الخروج من الحساب؟")) return;
+  await auth.signOut();
+});
+
+function showAuthScreen(){
+  document.getElementById("authLoading").classList.add("hidden");
+  document.getElementById("authScreen").classList.remove("hidden");
+  document.getElementById("appScreen").classList.add("hidden");
+  document.getElementById("mainFooter").classList.add("hidden");
+}
+function showAppScreen(){
+  document.getElementById("authLoading").classList.add("hidden");
+  document.getElementById("authScreen").classList.add("hidden");
+  document.getElementById("appScreen").classList.remove("hidden");
+  document.getElementById("mainFooter").classList.remove("hidden");
+}
+
+auth.onAuthStateChanged(async (user) => {
+  if(user){
+    currentUser = user;
+    userDocRef = db.collection("users").doc(user.uid);
+    document.getElementById("userEmailLabel").textContent = user.email;
+    try{
+      await loadUserData();
+      loadMonthData();
+      render();
+      showAppScreen();
+    }catch(e){
+      console.error(e);
+      document.getElementById("syncBadge").textContent = "تعذّر تحميل البيانات، تحقق من الإنترنت وأعد المحاولة";
+      showAppScreen();
+    }
+  } else {
+    currentUser = null;
+    userDocRef = null;
+    showAuthScreen();
+  }
+});
+</script>
+</body>
+</html>
